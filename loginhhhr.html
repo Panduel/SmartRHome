@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Jemuran — Login</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0a0a0a;
+      --surface:      rgba(28,28,30,0.92);
+      --border:       rgba(255,255,255,0.08);
+      --text-1:       #f5f5f7;
+      --text-2:       #8e8e93;
+      --text-3:       #3a3a3c;
+      --accent:       #0a84ff;
+      --accent-glow:  rgba(10,132,255,0.22);
+      --error:        #ff453a;
+      --error-bg:     rgba(255,69,58,0.1);
+      --success:      #30d158;
+      --r:            16px;
+      --r-sm:         11px;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .bg-orb-1 {
+      width: 480px; height: 480px;
+      background: radial-gradient(circle, rgba(10,132,255,0.11) 0%, transparent 70%);
+      top: -160px; right: -160px;
+    }
+    .bg-orb-2 {
+      width: 360px; height: 360px;
+      background: radial-gradient(circle, rgba(48,209,88,0.06) 0%, transparent 70%);
+      bottom: -100px; left: -80px;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      backdrop-filter: blur(40px) saturate(160%);
+      -webkit-backdrop-filter: blur(40px) saturate(160%);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      width: 100%;
+      max-width: 360px;
+      padding: 44px 36px 36px;
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.04) inset,
+        0 2px 4px rgba(0,0,0,0.5),
+        0 20px 60px rgba(0,0,0,0.6),
+        0 0 80px rgba(10,132,255,0.04);
+      animation: rise 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+
+    @keyframes rise {
+      from { opacity:0; transform: translateY(28px) scale(0.97); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+
+    .header { text-align: center; margin-bottom: 36px; }
+
+    .icon-wrap {
+      width: 62px; height: 62px;
+      background: linear-gradient(145deg, #1c1c1e, #2c2c2e);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      position: relative;
+    }
+
+    .icon-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      border-radius: 17px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.06), transparent);
+      pointer-events: none;
+    }
+
+    .icon-wrap svg { width: 30px; height: 30px; }
+
+    .status-dot {
+      position: absolute;
+      bottom: -3px; right: -3px;
+      width: 14px; height: 14px;
+      background: var(--success);
+      border-radius: 50%;
+      border: 2px solid #0a0a0a;
+      animation: pulse-dot 2.5s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%,100% { box-shadow: 0 0 0 0 rgba(48,209,88,0.5); }
+      50%      { box-shadow: 0 0 0 6px rgba(48,209,88,0); }
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-1);
+      letter-spacing: -0.4px;
+      margin-bottom: 5px;
+    }
+
+    .subtitle { font-size: 13px; color: var(--text-2); }
+
+    .field { margin-bottom: 10px; }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-2);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 7px;
+    }
+
+    .input-wrap { position: relative; }
+
+    input[type="email"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text-1);
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-sm);
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      -webkit-appearance: none;
+    }
+
+    input:focus {
+      background: rgba(10,132,255,0.05);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+    }
+
+    input::placeholder { color: var(--text-3); }
+
+    .eye-btn {
+      position: absolute;
+      right: 12px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      cursor: pointer; color: var(--text-2);
+      padding: 4px; display: flex; align-items: center;
+      transition: color 0.15s;
+    }
+    .eye-btn:hover { color: var(--text-1); }
+
+    .btn-login {
+      display: block; width: 100%;
+      margin-top: 20px; padding: 13px;
+      font-size: 15px; font-weight: 600; font-family: inherit;
+      color: white; background: var(--accent); border: none;
+      border-radius: var(--r-sm); cursor: pointer;
+      letter-spacing: -0.2px;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+      box-shadow: 0 2px 12px rgba(10,132,255,0.4), 0 0 0 1px rgba(10,132,255,0.5) inset;
+    }
+    .btn-login:hover { background: #1a8fff; box-shadow: 0 4px 20px rgba(10,132,255,0.5); }
+    .btn-login:active { transform: scale(0.98); }
+    .btn-login:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .alert {
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 12px; padding: 11px 13px;
+      border-radius: 10px; font-size: 13px; font-weight: 500;
+      opacity: 0; transform: translateY(-4px);
+      transition: opacity 0.22s, transform 0.22s;
+      pointer-events: none;
+    }
+    .alert.error-alert {
+      background: var(--error-bg);
+      border: 1px solid rgba(255,69,58,0.25);
+      color: var(--error);
+    }
+    .alert.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin: 24px 0 18px;
+      color: var(--text-3); font-size: 12px;
+    }
+    .divider::before, .divider::after {
+      content:''; flex:1; height:1px; background: var(--border);
+    }
+
+    .forgot-btn {
+      display: block; width: 100%; padding: 12px;
+      font-size: 14px; font-family: inherit; font-weight: 500;
+      color: var(--text-2);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border); border-radius: var(--r-sm);
+      cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .forgot-btn:hover { background: rgba(255,255,255,0.07); color: var(--text-1); border-color: rgba(255,255,255,0.14); }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .modal {
+      background: #1c1c1e;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--r);
+      padding: 32px 28px;
+      width: 100%; max-width: 320px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.7);
+      transform: scale(0.94) translateY(10px);
+      transition: transform 0.28s cubic-bezier(0.34,1.4,0.64,1);
+    }
+    .modal-overlay.open .modal { transform: scale(1) translateY(0); }
+
+    .modal h2 { font-size: 17px; font-weight: 600; color: var(--text-1); margin-bottom: 8px; }
+    .modal p  { font-size: 13px; color: var(--text-2); line-height: 1.55; margin-bottom: 20px; }
+
+    .hint-box {
+      background: rgba(10,132,255,0.08);
+      border: 1px solid rgba(10,132,255,0.2);
+      border-radius: 10px; padding: 14px; margin-bottom: 10px;
+    }
+    .hint-label {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--accent); font-weight: 600; margin-bottom: 5px;
+    }
+    .hint-val { font-size: 14px; color: var(--text-1); font-weight: 500; }
+
+    .modal-close {
+      display: block; width: 100%; padding: 12px;
+      font-size: 15px; font-family: inherit; font-weight: 600;
+      color: white; background: var(--accent); border: none;
+      border-radius: var(--r-sm); cursor: pointer; margin-top: 18px;
+      transition: background 0.15s;
+    }
+    .modal-close:hover { background: #1a8fff; }
+
+    .footer {
+      position: relative; z-index: 1;
+      margin-top: 20px; font-size: 12px; color: var(--text-3); text-align: center;
+    }
+    .footer span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot-live {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--success); animation: pulse-dot 2.5s infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <div class="card">
+    <div class="header">
+      <div class="icon-wrap">
+        <!-- Clothesline + IoT wifi icon -->
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 7h20" stroke="#0a84ff" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M9 7l-2 2.5h2v5h6v-5h2L15 7" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="9" cy="7" r="1" fill="#0a84ff"/>
+          <circle cx="15" cy="7" r="1" fill="#0a84ff"/>
+          <path d="M12 18v.5M10.5 16.8a2.1 2.1 0 0 1 3 0M9 15.3a4.2 4.2 0 0 1 6 0" stroke="#30d158" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+        <div class="status-dot"></div>
+      </div>
+      <h1>Smart Home</h1>
+      <p class="subtitle">Kontrol IoT — Akses Terbatas</p>
+    </div>
+
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="admin@gmail.com" autocomplete="email" autofocus>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="input-wrap">
+        <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" style="padding-right:42px">
+        <button class="eye-btn" id="eyeBtn" onclick="toggleEye()" tabindex="-1" aria-label="Tampilkan password">
+          <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn-login" id="btnLogin" onclick="login()">Masuk ke Dashboard</button>
+
+    <div class="alert error-alert" id="errorAlert">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="7" stroke="#ff453a" stroke-width="1.5"/>
+        <path d="M8 5v3.5M8 11h.01" stroke="#ff453a" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span id="errorText">Email atau password salah.</span>
+    </div>
+
+    <div class="divider">Butuh bantuan?</div>
+
+    <button class="forgot-btn" onclick="openForgot()">🔑&nbsp;&nbsp;Lupa Password</button>
+  </div>
+
+  <p class="footer">
+    <span><span class="dot-live"></span> Sistem Online &nbsp;·&nbsp; Smart Jemuran IoT © 2025</span>
+  </p>
+
+  <!-- Forgot Password Modal -->
+  <div class="modal-overlay" id="modalOverlay" onclick="bgClose(event)">
+    <div class="modal">
+      <h2>🔒 Lupa Password?</h2>
+      <p>Sistem ini menggunakan kredensial yang tertanam dalam firmware perangkat. Tidak ada reset via email. Hubungi administrator perangkat.</p>
+
+      <div class="hint-box">
+        <div class="hint-label">Email Default</div>
+        <div class="hint-val"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="28494c454146684f45494144064b4745">[email&#160;protected]</a></div>
+      </div>
+      <div class="hint-box">
+        <div class="hint-label">Password Default</div>
+        <div class="hint-val">Lihat label pada modul IoT atau dokumentasi perangkat</div>
+      </div>
+
+      <button class="modal-close" onclick="closeForgot()">Mengerti</button>
+    </div>
+  </div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+  const EMAIL    = "admin@gmail.com";
+  const PASSWORD = "123456";
+
+  const emailEl  = document.getElementById("email");
+  const passEl   = document.getElementById("password");
+  const errorEl  = document.getElementById("errorAlert");
+  const btnLogin = document.getElementById("btnLogin");
+
+  [emailEl, passEl].forEach(el =>
+    el.addEventListener("input", () => errorEl.classList.remove("show"))
+  );
+  passEl.addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+
+  function login() {
+    const email = emailEl.value.trim();
+    const pass  = passEl.value;
+
+    if (!email || !pass) {
+      document.getElementById("errorText").textContent = "Mohon isi email dan password.";
+      errorEl.classList.add("show"); return;
+    }
+
+    btnLogin.disabled = true;
+    btnLogin.textContent = "Memverifikasi…";
+
+    setTimeout(() => {
+      if (email === EMAIL && pass === PASSWORD) {
+        btnLogin.textContent = "✓ Akses Diberikan";
+        btnLogin.style.background = "#30d158";
+        btnLogin.style.boxShadow = "0 4px 20px rgba(48,209,88,0.4)";
+        setTimeout(() => { window.location.replace("hhh.html"); }, 600);
+      } else {
+        btnLogin.disabled = false;
+        btnLogin.textContent = "Masuk ke Dashboard";
+        document.getElementById("errorText").textContent = "Email atau password salah.";
+        errorEl.classList.add("show");
+        passEl.value = ""; passEl.focus();
+      }
+    }, 750);
+  }
+
+  let eyeOpen = false;
+  function toggleEye() {
+    eyeOpen = !eyeOpen;
+    passEl.type = eyeOpen ? "text" : "password";
+    document.getElementById("eyeIcon").innerHTML = eyeOpen
+      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
+      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  }
+
+  function openForgot()  { document.getElementById("modalOverlay").classList.add("open"); }
+  function closeForgot() { document.getElementById("modalOverlay").classList.remove("open"); }
+  

@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Smart Home</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>
+  // Proteksi halaman — blokir akses langsung tanpa login
+  if (localStorage.getItem("login") !== "true") {
+    window.location.replace("loginhhh.html");
+  }
+</script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   RESET & ROOT
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #050507;
+  --glass:     rgba(255,255,255,0.055);
+  --glass2:    rgba(255,255,255,0.09);
+  --border:    rgba(255,255,255,0.08);
+  --sep:       rgba(255,255,255,0.05);
+  --text:      #f5f5f7;
+  --text2:     rgba(245,245,247,0.50);
+  --text3:     rgba(245,245,247,0.26);
+  --blue:      #0A84FF;
+  --green:     #32D74B;
+  --orange:    #FF9F0A;
+  --red:       #FF453A;
+  --yellow:    #FFD60A;
+  --teal:      #5AC8FA;
+  --indigo:    #5E5CE6;
+  --r-2xl:     26px;
+  --r-xl:      20px;
+  --r-lg:      14px;
+  --r-md:      10px;
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-out:    cubic-bezier(0.25, 0, 0, 1);
+}
+
+html { height: 100%; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: -apple-system, 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ═══════════════════════════════════════════
+   NOISE GRAIN OVERLAY
+═══════════════════════════════════════════ */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px;
+}
+
+/* ═══════════════════════════════════════════
+   DYNAMIC AMBIENT ORBS
+═══════════════════════════════════════════ */
+.ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+#orbA {
+  position: absolute; top: -20%; left: -20%; width: 70%; height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(10,132,255,0.14) 0%, transparent 68%);
+  animation: floatA 16s ease-in-out infinite alternate;
+  transition: background 1.4s var(--ease-out);
+}
+#orbB {
+  position: absolute; bottom: -20%; right: -15%; width: 60%; height: 60%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(50,215,75,0.09) 0%, transparent 68%);
+  animation: floatB 20s ease-in-out infinite alternate;
+  transition: background 1.4s var(--ease-out);
+}
+#orbC {
+  position: absolute; top: 40%; left: 30%; width: 40%; height: 40%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(94,92,230,0.07) 0%, transparent 68%);
+  animation: floatC 12s ease-in-out infinite alternate;
+}
+
+@keyframes floatA { from{transform:translate(0,0) scale(1)} to{transform:translate(8%,10%) scale(1.15)} }
+@keyframes floatB { from{transform:translate(0,0) scale(1)} to{transform:translate(-10%,-8%) scale(1.2)} }
+@keyframes floatC { from{transform:translate(0,0)} to{transform:translate(-5%,8%)} }
+
+/* ═══════════════════════════════════════════
+   OFFLINE BANNER
+═══════════════════════════════════════════ */
+.offline-banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  background: var(--red);
+  padding: 12px 20px;
+  font-size: 13px; font-weight: 600; text-align: center;
+  letter-spacing: 0.01em;
+  transform: translateY(-100%);
+  transition: transform 0.45s var(--ease-out);
+  box-shadow: 0 4px 20px rgba(255,69,58,0.35);
+}
+.offline-banner.visible { transform: translateY(0); }
+
+/* ═══════════════════════════════════════════
+   IN-APP NOTIFICATION
+═══════════════════════════════════════════ */
+.toast {
+  position: fixed; top: 20px; left: 50%;
+  transform: translateX(-50%) translateY(-200%);
+  z-index: 999;
+  background: rgba(30,30,32,0.95);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 18px;
+  padding: 14px 20px;
+  display: flex; align-items: center; gap: 13px;
+  min-width: 280px; max-width: 360px;
+  box-shadow: 0 12px 60px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06) inset;
+  transition: transform 0.55s var(--ease-spring);
+}
+.toast.visible { transform: translateX(-50%) translateY(0); }
+.toast-icon { font-size: 26px; flex-shrink: 0; line-height: 1; }
+.toast-body { flex: 1; }
+.toast-title { font-size: 14px; font-weight: 600; letter-spacing: -0.2px; }
+.toast-desc  { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+/* ═══════════════════════════════════════════
+   WRAPPER
+═══════════════════════════════════════════ */
+.wrapper {
+  position: relative; z-index: 1;
+  max-width: 440px; margin: 0 auto;
+  padding: 60px 18px 52px;
+}
+
+/* ═══════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════ */
+.header {
+  margin-bottom: 32px;
+  animation: slideUp 0.8s var(--ease-out) both;
+}
+.header-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--blue); margin-bottom: 8px;
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+@keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+.header h1 {
+  font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 1.05;
+  background: linear-gradient(160deg, #f5f5f7 0%, rgba(245,245,247,0.65) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header-sub { font-size: 15px; color: var(--text2); margin-top: 6px; font-weight: 400; }
+
+.time-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: 30px; padding: 7px 14px;
+  font-size: 12px; color: var(--text2); margin-top: 14px;
+  backdrop-filter: blur(10px);
+}
+
+.header-top {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 2px;
+}
+.logout-btn {
+  display: flex; align-items: center; gap: 5px;
+  background: rgba(255,69,58,0.1);
+  border: 1px solid rgba(255,69,58,0.22);
+  border-radius: 20px; padding: 7px 14px;
+  font-size: 12px; font-weight: 600; font-family: inherit;
+  color: var(--red); cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  letter-spacing: 0.01em; flex-shrink: 0;
+}
+.logout-btn:hover { background: rgba(255,69,58,0.2); border-color: rgba(255,69,58,0.4); }
+
+/* ═══════════════════════════════════════════
+   WEATHER HERO CARD
+═══════════════════════════════════════════ */
+.weather-card {
+  border-radius: var(--r-2xl); padding: 26px;
+  margin-bottom: 16px; position: relative; overflow: hidden;
+  background: linear-gradient(145deg, rgba(10,132,255,0.18) 0%, rgba(10,132,255,0.05) 100%);
+  border: 1px solid rgba(10,132,255,0.20);
+  backdrop-filter: blur(30px);
+  animation: slideUp 0.8s var(--ease-out) 0.07s both;
+  transition: background 1.2s var(--ease-out), border-color 1.2s var(--ease-out);
+}
+.weather-card.w-rain  { background: linear-gradient(145deg,rgba(90,200,250,0.20) 0%,rgba(10,132,255,0.06) 100%); border-color:rgba(90,200,250,0.25); }
+.weather-card.w-storm { background: linear-gradient(145deg,rgba(94,92,230,0.22) 0%,rgba(255,69,58,0.06) 100%); border-color:rgba(94,92,230,0.30); }
+.weather-card.w-sunny { background: linear-gradient(145deg,rgba(255,214,10,0.16) 0%,rgba(255,159,10,0.04) 100%); border-color:rgba(255,214,10,0.20); }
+.weather-card.w-humid { background: linear-gradient(145deg,rgba(50,215,75,0.14) 0%,rgba(10,132,255,0.05) 100%); border-color:rgba(50,215,75,0.18); }
+
+.w-inner-glow {
+  position: absolute; top: -60%; right: -20%;
+  width: 220px; height: 220px; border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(10,132,255,0.14) 0%, transparent 70%);
+  transition: background 1.2s;
+}
+
+.w-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.w-label-row {}
+.w-tag {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgba(10,132,255,0.85); margin-bottom: 4px;
+}
+.w-ts { font-size: 11px; color: var(--text3); font-weight: 400; margin-top: 3px; }
+
+.w-emoji {
+  font-size: 58px; line-height: 1;
+  transition: all 0.65s var(--ease-spring);
+  filter: drop-shadow(0 4px 18px rgba(255,255,255,0.15));
+}
+
+.w-body { display: flex; align-items: flex-end; justify-content: space-between; }
+.w-number { font-size: 58px; font-weight: 200; letter-spacing: -4px; line-height: 1; }
+.w-unit   { font-size: 16px; color: var(--text2); font-weight: 400; letter-spacing: 0; }
+.w-state  { font-size: 15px; font-weight: 600; margin-top: 4px; transition: color 0.5s; }
+
+/* Chart */
+.chart-section { margin-top: 22px; }
+.chart-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+canvas.sparkline { width: 100%; height: 48px; display: block; }
+
+.range-bar { height: 3px; background: rgba(255,255,255,0.07); border-radius: 6px; overflow: hidden; margin-top: 12px; }
+.range-fill {
+  height: 100%; width: 0%; border-radius: 6px;
+  background: linear-gradient(90deg, var(--blue), var(--teal));
+  transition: width 1s var(--ease-out), background 0.8s;
+}
+.range-labels {
+  display: flex; justify-content: space-between;
+  margin-top: 8px; font-size: 10px; color: var(--text3); font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════
+   SECTION HEADING
+═══════════════════════════════════════════ */
+.section-head {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--text2); margin: 24px 0 11px 4px;
+  animation: slideUp 0.8s var(--ease-out) 0.15s both;
+}
+
+/* ═══════════════════════════════════════════
+   CONTROL GROUP CARD
+═══════════════════════════════════════════ */
+.ctrl-card {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2xl);
+  overflow: hidden;
+  backdrop-filter: blur(30px);
+  animation: slideUp 0.8s var(--ease-out) 0.20s both;
+}
+
+.ctrl-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 18px; position: relative;
+  min-height: 74px;
+  transition: background 0.2s;
+}
+.ctrl-row:not(:last-child)::after {
+  content: ''; position: absolute;
+  bottom: 0; left: 18px; right: 0;
+  height: 0.5px; background: var(--sep);
+}
+.ctrl-row:active { background: var(--glass2); }
+
+.ctrl-left { display: flex; align-items: center; gap: 15px; }
+
+.ctrl-icon {
+  width: 40px; height: 40px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px; flex-shrink: 0;
+  transition: transform 0.2s var(--ease-spring), filter 0.3s;
+}
+.ctrl-row:active .ctrl-icon { transform: scale(0.88); }
+
+.ic-door  { background: rgba(255,159,10,0.18); }
+.ic-led   { background: rgba(255,214,10,0.16); }
+.ic-mode  { background: rgba(10,132,255,0.18); }
+.ic-hang  { background: rgba(50,215,75,0.16);  }
+
+.ctrl-name  { font-size: 16px; font-weight: 500; letter-spacing: -0.2px; }
+.ctrl-state {
+  font-size: 12px; color: var(--text2); margin-top: 3px;
+  transition: color 0.3s; font-weight: 400;
+  min-height: 16px;
+}
+
+/* ── Skeleton ── */
+.ske {
+  display: inline-block; height: 11px; border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.06) 75%);
+  background-size: 200%;
+  animation: ske-shimmer 1.8s infinite;
+}
+@keyframes ske-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+/* ═══════════════════════════════════════════
+   CONTROL WIDGETS
+═══════════════════════════════════════════ */
+
+/* ── 1. PRESS & HOLD (Door) ── */
+.hold-wrap { flex-shrink: 0; }
+
+.hold-btn {
+  position: relative;
+  width: 72px; height: 36px;
+  border-radius: 18px; border: none; cursor: pointer;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  color: var(--text2);
+  font-family: inherit;
+  background: rgba(255,255,255,0.09);
+  transition: color 0.25s, background 0.25s;
+  -webkit-user-select: none; user-select: none;
+  touch-action: none;
+}
+
+.hold-progress {
+  position: absolute; inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  border-radius: inherit;
+  background: var(--orange);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.hold-btn.is-open { color: var(--orange); background: rgba(255,159,10,0.16); }
+.hold-btn.is-open .hold-progress { opacity: 0.12; transform: scaleX(1); }
+
+.hold-icon { position: relative; z-index: 1; font-size: 13px; transition: transform 0.3s var(--ease-spring); }
+.hold-text { position: relative; z-index: 1; }
+
+.hold-tooltip {
+  position: absolute; bottom: calc(100% + 8px); right: 0;
+  background: rgba(20,20,22,0.92); backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 6px 10px; font-size: 11px; color: var(--text2); white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.2s, transform 0.2s;
+  font-weight: 500;
+}
+.hold-btn:active .hold-tooltip,
+.hold-btn.pressing .hold-tooltip { opacity: 1; transform: translateY(0); }
+
+/* ── 2. GLOW TAP (LED) ── */
+.led-btn {
+  position: relative;
+  width: 44px; height: 44px;
+  border-radius: 22px; border: none; cursor: pointer;
+  background: rgba(255,214,10,0.10);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; line-height: 1;
+  transition: background 0.3s, box-shadow 0.3s, transform 0.15s var(--ease-spring);
+  flex-shrink: 0;
+  -webkit-user-select: none;
+}
+.led-btn:active { transform: scale(0.88); }
+.led-btn.is-on {
+  background: rgba(255,214,10,0.22);
+  box-shadow: 0 0 22px rgba(255,214,10,0.5), 0 0 60px rgba(255,214,10,0.15);
+}
+.led-btn.is-on .led-icon { filter: drop-shadow(0 0 8px rgba(255,214,10,0.9)) brightness(1.2); }
+.led-ripple {
+  position: absolute; border-radius: 50%;
+  background: rgba(255,214,10,0.25);
+  animation: led-ripple-out 0.6s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes led-ripple-out { from{transform:scale(0);opacity:1} to{transform:scale(2.8);opacity:0} }
+
+/* ── 3. SEGMENTED PILL (Mode & Jemuran) ── */
+.seg-pill {
+  display: flex;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px; padding: 3px; gap: 2px;
+  flex-shrink: 0;
+}
+.seg-opt {
+  border: none; background: transparent;
+  font-size: 12px; font-weight: 600; font-family: inherit;
+  color: var(--text2);
+  padding: 6px 13px; border-radius: 9px; cursor: pointer;
+  transition: background 0.22s, color 0.22s, transform 0.15s var(--ease-spring);
+  white-space: nowrap; -webkit-user-select: none;
+  line-height: 1;
+}
+.seg-opt:active { transform: scale(0.94); }
+.seg-opt.sel      { background: rgba(255,255,255,0.16); color: var(--text); }
+.seg-opt.sel-blue { background: rgba(10,132,255,0.28);  color: var(--blue); }
+.seg-opt.sel-green{ background: rgba(50,215,75,0.24);   color: var(--green); }
+
+/* ═══════════════════════════════════════════
+   VOICE SECTION
+═══════════════════════════════════════════ */
+.voice-wrap {
+  margin-top: 14px;
+  animation: slideUp 0.8s var(--ease-out) 0.27s both;
+}
+
+.voice-btn {
+  width: 100%; height: 58px;
+  border: none; border-radius: var(--r-2xl);
+  background: var(--blue);
+  color: #fff; font-size: 16px; font-weight: 600; font-family: inherit;
+  cursor: pointer; letter-spacing: -0.2px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  box-shadow: 0 10px 36px rgba(10,132,255,0.30);
+  transition: transform 0.15s, box-shadow 0.3s, background 0.3s;
+  position: relative; overflow: hidden;
+}
+.voice-btn:active { transform: scale(0.97); }
+.voice-btn.listening {
+  background: var(--red);
+  box-shadow: 0 10px 36px rgba(255,69,58,0.38);
+  animation: voice-pulse 1.5s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+  0%,100%{box-shadow:0 10px 36px rgba(255,69,58,0.38)}
+  50%     {box-shadow:0 10px 55px rgba(255,69,58,0.68)}
+}
+
+.voice-mic { font-size: 21px; }
+.voice-btn.listening .voice-mic { animation: mic-pop 0.55s ease-in-out infinite alternate; }
+@keyframes mic-pop { from{transform:scale(1)} to{transform:scale(1.25)} }
+
+/* Ripple on press */
+.btn-ripple {
+  position: absolute; border-radius: 50%;
+  background: rgba(255,255,255,0.18);
+  animation: btn-rip 0.7s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes btn-rip { from{transform:scale(0);opacity:1} to{transform:scale(4);opacity:0} }
+
+/* Confirm overlay */
+.voice-confirm {
+  position: absolute; inset: 0;
+  background: var(--green);
+  border-radius: inherit;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+.voice-confirm.show { opacity: 1; }
+.check-svg { width: 30px; height: 30px; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.check-mark { stroke-dasharray: 32; stroke-dashoffset: 32; transition: stroke-dashoffset 0.45s var(--ease-out) 0.05s; }
+.voice-confirm.show .check-mark { stroke-dashoffset: 0; }
+
+.voice-label { position: relative; z-index: 1; }
+
+.voice-hint {
+  text-align: center; margin-top: 12px;
+  font-size: 13px; color: var(--text2); min-height: 18px;
+  transition: color 0.3s; font-style: italic;
+}
+.voice-hint.active  { color: var(--blue); font-style: normal; }
+.voice-hint.error   { color: var(--red);  font-style: normal; }
+.voice-hint.success { color: var(--green);font-style: normal; }
+
+/* ═══════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════ */
+.footer {
+  text-align: center; margin-top: 36px;
+  font-size: 11px; color: var(--text3);
+  animation: slideUp 0.8s var(--ease-out) 0.32s both;
+}
+
+/* ═══════════════════════════════════════════
+   KEYFRAME ANIMATIONS
+═══════════════════════════════════════════ */
+@keyframes slideUp {
+  from { opacity:0; transform:translateY(22px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+
+<!-- Ambient Orbs -->
+<div class="ambient">
+  <div id="orbA"></div>
+  <div id="orbB"></div>
+  <div id="orbC"></div>
+</div>
+
+<!-- Offline Banner -->
+<div class="offline-banner" id="offlineBanner">
+  ⚠️ Koneksi terputus — Sedang mencoba terhubung kembali...
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon">🌧️</span>
+  <div class="toast-body">
+    <div class="toast-title" id="toastTitle">Notifikasi</div>
+    <div class="toast-desc"  id="toastDesc">—</div>
+  </div>
+</div>
+
+<div class="wrapper">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-top">
+      <div class="header-chip">
+        <div class="live-dot"></div>
+        Live Dashboard
+      </div>
+      <button class="logout-btn" onclick="logout()">⏻ Logout</button>
+    </div>
+    <h1>Smart<br>Home</h1>
+    <p class="header-sub">Monitoring &amp; Kontrol Otomatis</p>
+    <div class="time-pill">
+      <span>🕐</span>
+      <span id="clockText">—</span>
+    </div>
+  </header>
+
+  <!-- ── Weather Hero ── -->
+  <div class="weather-card" id="wCard">
+    <div class="w-inner-glow" id="wGlow"></div>
+
+    <div class="w-head">
+      <div class="w-label-row">
+        <div class="w-tag" id="wTag">Sensor Hujan · Real-time</div>
+        <div class="w-ts" id="wTs">Menghubungkan ke Firebase...</div>
+      </div>
+      <div class="w-emoji" id="wEmoji">⛅</div>
+    </div>
+
+    <div class="w-body">
+      <div>
+        <div>
+          <span class="w-number" id="nilaiAir">–</span>
+          <span class="w-unit"> ADC</span>
+        </div>
+        <div class="w-state" id="statusHujan">Memuat data sensor...</div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="chart-label">Tren · 10 Data Terakhir</div>
+      <canvas class="sparkline" id="sparkCanvas"></canvas>
+      <div class="range-bar"><div class="range-fill" id="rangeFill"></div></div>
+      <div class="range-labels">
+        <span>Kering (0)</span>
+        <span>Intensitas Air</span>
+        <span>Deras (4095)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-head">Kontrol Perangkat</div>
+
+  <!-- ── Control Card ── -->
+  <div class="ctrl-card">
+
+    <!-- Pintu: Press & Hold -->
+    <div class="ctrl-row" id="rowDoor">
+      <div class="ctrl-left">
+        <div class="ctrl-icon ic-door">🚪</div>
+        <div>
+          <div class="ctrl-name">Pintu</div>
+          <div class="ctrl-state" id="statusPintu"><span class="ske" style="width:64px"></span></div>
+        </div>
+      </div>
+      <div class="hold-wrap">
+        <button class="hold-btn" id="holdBtn">
+          <div class="hold-progress" id="holdProgress"></div>
+          <span class="hold-icon" id="holdIcon">🔒</span>
+          <span class="hold-text" id="holdText">Tahan</span>
+          <div class="hold-tooltip">Tahan untuk mengubah</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- LED: Glow Tap -->
+    <div class="ctrl-row" id="rowLED">
+      <div class="ctrl-left">
+        <div class="ctrl-icon ic-led">💡</div>
+        <div>
+          <div class="ctrl-name">Lampu LED</div>
+          <div class="ctrl-state" id="statusLED"><span class="ske" style="width:52px"></span></div>
+        </div>
+      </div>
+      <button class="led-btn" id="ledBtn" onclick="toggleLED(event)">
+        <span class="led-icon">💡</span>
+      </button>
+    </div>
+
+    <!-- Mode: Segmented -->
+    <div class="ctrl-row" id="rowMode">
+      <div class="ctrl-left">
+        <div class="ctrl-icon ic-mode">⚙️</div>
+        <div>
+          <div class="ctrl-name">Mode Sistem</div>
+          <div class="ctrl-state" id="statusMode"><span class="ske" style="width:76px"></span></div>
+        </div>
+      </div>
+      <div class="seg-pill">
+        <button class="seg-opt" id="modeAuto"   onclick="setMode(0)">Auto</button>
+        <button class="seg-opt" id="modeManual" onclick="setMode(1)">Manual</button>
+      </div>
+    </div>
+
+    <!-- Jemuran: Segmented -->
+    <div class="ctrl-row" id="rowJemur">
+      <div class="ctrl-left">
+        <div class="ctrl-icon ic-hang">👕</div>
+        <div>
+          <div class="ctrl-name">Posisi Jemuran</div>
+          <div class="ctrl-state" id="statusJemuran"><span class="ske" style="width:58px"></span></div>
+        </div>
+      </div>
+      <div class="seg-pill">
+        <button class="seg-opt" id="jemurDalam" onclick="setJemur(0)">Dalam</button>
+        <button class="seg-opt" id="jemurLuar"  onclick="setJemur(1)">Luar</button>
+      </div>
+    </div>
+
+  </div><!-- /ctrl-card -->
+
+  <!-- ── Voice Section ── -->
+  <div class="voice-wrap">
+    <button class="voice-btn" id="voiceBtn" onclick="startVoice(event)">
+      <span class="voice-mic">🎙</span>
+      <span class="voice-label" id="voiceLabel">Kontrol Suara</span>
+      <div class="voice-confirm" id="voiceConfirm">
+        <svg class="check-svg" viewBox="0 0 24 24">
+          <path class="check-mark" d="M5 12l5 5L19 7"/>
+        </svg>
+      </div>
+    </button>
+    <div class="voice-hint" id="voiceHint">Ketuk lalu ucapkan perintah</div>
+  </div>
+
+  <div class="footer">Smart Jemuran · Firebase Realtime Database</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════ */
+function logout() {
+  localStorage.removeItem("login");
+  window.location.replace("loginhhh.html");
+}
+
+function tickClock() {
+  const n = new Date();
+  const t = n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  const d = n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short'});
+  document.getElementById('clockText').textContent = d + ', ' + t;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ═══════════════════════════════════════════
+   FIREBASE
+═══════════════════════════════════════════ */
+firebase.initializeApp({
+  apiKey: "AIzaSyCSl-_SEHb2i1pkGsA9mmbpVU-YR5PqQWQ",
+  databaseURL: "https://esp-dd6a5-default-rtdb.firebaseio.com/"
+});
+const db = firebase.database();
+
+/* ═══════════════════════════════════════════
+   OFFLINE DETECTION
+═══════════════════════════════════════════ */
+db.ref('.info/connected').on('value', snap => {
+  document.getElementById('offlineBanner')
+    .classList.toggle('visible', snap.val() !== true);
+});
+
+/* ═══════════════════════════════════════════
+   TOAST NOTIFICATION
+═══════════════════════════════════════════ */
+let toastTimer;
+function showToast(icon, title, desc) {
+  clearTimeout(toastTimer);
+  document.getElementById('toastIcon').textContent  = icon;
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastDesc').textContent  = desc;
+  const el = document.getElementById('toast');
+  el.classList.add('visible');
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 4500);
+}
+
+/* ═══════════════════════════════════════════
+   HAPTIC
+═══════════════════════════════════════════ */
+const vib = (p=[8]) => navigator.vibrate && navigator.vibrate(p);
+
+/* ═══════════════════════════════════════════
+   SPARKLINE CHART
+═══════════════════════════════════════════ */
+const sparkData = [];
+const SPARK_MAX = 10;
+
+function drawSpark() {
+  const cv  = document.getElementById('sparkCanvas');
+  const ctx = cv.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W   = cv.offsetWidth, H = cv.offsetHeight;
+  cv.width  = W * dpr;
+  cv.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  if (sparkData.length < 2) return;
+
+  const n   = sparkData.length;
+  const pad = { t:5, b:5, l:4, r:4 };
+  const cw  = W - pad.l - pad.r;
+  const ch  = H - pad.t - pad.b;
+
+  const pts = sparkData.map((v, i) => ({
+    x: pad.l + (i / (SPARK_MAX - 1)) * cw,
+    y: pad.t + ch * (1 - v / 4095)
+  }));
+
+  // gradient fill
+  const grad = ctx.createLinearGradient(0, pad.t, 0, H);
+  grad.addColorStop(0,   'rgba(10,132,255,0.38)');
+  grad.addColorStop(0.6, 'rgba(10,132,255,0.08)');
+  grad.addColorStop(1,   'rgba(10,132,255,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cpx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cpx, pts[i-1].y, cpx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.lineTo(pts[pts.length-1].x, H - pad.b);
+  ctx.lineTo(pts[0].x, H - pad.b);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // stroke line
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cpx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cpx, pts[i-1].y, cpx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.strokeStyle = '#0A84FF';
+  ctx.lineWidth   = 1.8;
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+
+  // latest dot
+  const lp = pts[pts.length - 1];
+  ctx.beginPath(); ctx.arc(lp.x, lp.y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10,132,255,0.25)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(lp.x, lp.y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = '#0A84FF'; ctx.fill();
+  ctx.beginPath(); ctx.arc(lp.x, lp.y, 1.4, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff'; ctx.fill();
+}
+window.addEventListener('resize', drawSpark);
+
+/* ═══════════════════════════════════════════
+   WEATHER THEMING
+═══════════════════════════════════════════ */
+let lastWeatherState = null;
+
+function applyWeather(v) {
+  const wCard  = document.getElementById('wCard');
+  const wGlow  = document.getElementById('wGlow');
+  const wEmoji = document.getElementById('wEmoji');
+  const wState = document.getElementById('statusHujan');
+  const wTag   = document.getElementById('wTag');
+  const rangeFill = document.getElementById('rangeFill');
+  const orbA   = document.getElementById('orbA');
+  const orbB   = document.getElementById('orbB');
+
+  let state;
+
+  if (v > 3000) {
+    state = 'storm';
+    wEmoji.textContent = '⛈️';
+    wState.textContent = 'Hujan Deras'; wState.style.color = '#64D2FF';
+    wTag.style.color   = 'rgba(94,92,230,0.85)';
+    wCard.className    = 'weather-card w-storm';
+    wGlow.style.background = 'radial-gradient(circle,rgba(94,92,230,0.2) 0%,transparent 70%)';
+    rangeFill.style.background = 'linear-gradient(90deg,#5E5CE6,#FF453A)';
+    orbA.style.background = 'radial-gradient(ellipse,rgba(94,92,230,0.18) 0%,transparent 68%)';
+    orbB.style.background = 'radial-gradient(ellipse,rgba(90,200,250,0.12) 0%,transparent 68%)';
+  } else if (v > 2000) {
+    state = 'rain';
+    wEmoji.textContent = '🌧️';
+    wState.textContent = 'Gerimis'; wState.style.color = '#5AC8FA';
+    wTag.style.color   = 'rgba(90,200,250,0.85)';
+    wCard.className    = 'weather-card w-rain';
+    wGlow.style.background = 'radial-gradient(circle,rgba(90,200,250,0.18) 0%,transparent 70%)';
+    rangeFill.style.background = 'linear-gradient(90deg,#0A84FF,#5AC8FA)';
+    orbA.style.background = 'radial-gradient(ellipse,rgba(10,132,255,0.16) 0%,transparent 68%)';
+    orbB.style.background = 'radial-gradient(ellipse,rgba(90,200,250,0.10) 0%,transparent 68%)';
+  } else if (v > 500) {
+    state = 'humid';
+    wEmoji.textContent = '⛅';
+    wState.textContent = 'Lembap'; wState.style.color = 'rgba(245,245,247,0.75)';
+    wTag.style.color   = 'rgba(10,132,255,0.85)';
+    wCard.className    = 'weather-card w-humid';
+    wGlow.style.background = 'radial-gradient(circle,rgba(50,215,75,0.14) 0%,transparent 70%)';
+    rangeFill.style.background = 'linear-gradient(90deg,#32D74B,#0A84FF)';
+    orbA.style.background = 'radial-gradient(ellipse,rgba(10,132,255,0.12) 0%,transparent 68%)';
+    orbB.style.background = 'radial-gradient(ellipse,rgba(50,215,75,0.09) 0%,transparent 68%)';
+  } else {
+    state = 'sunny';
+    wEmoji.textContent = '☀️';
+    wState.textContent = 'Cerah / Kering'; wState.style.color = '#FFD60A';
+    wTag.style.color   = 'rgba(255,214,10,0.85)';
+    wCard.className    = 'weather-card w-sunny';
+    wGlow.style.background = 'radial-gradient(circle,rgba(255,214,10,0.16) 0%,transparent 70%)';
+    rangeFill.style.background = 'linear-gradient(90deg,#32D74B,#FFD60A)';
+    orbA.style.background = 'radial-gradient(ellipse,rgba(255,214,10,0.10) 0%,transparent 68%)';
+    orbB.style.background = 'radial-gradient(ellipse,rgba(255,159,10,0.07) 0%,transparent 68%)';
+  }
+
+  // push toast on state change
+  if (lastWeatherState !== null && lastWeatherState !== state) {
+    if (state === 'storm')
+      showToast('⛈️', 'Hujan Deras!', 'Segera tarik jemuran masuk'), vib([25,40,25]);
+    else if (state === 'rain' && (lastWeatherState === 'sunny' || lastWeatherState === 'humid'))
+      showToast('🌧️', 'Gerimis terdeteksi', 'Pantau kondisi sebelum menjemur'), vib([12,20,12]);
+    else if (state === 'sunny' && (lastWeatherState === 'rain' || lastWeatherState === 'storm'))
+      showToast('☀️', 'Cuaca cerah kembali!', 'Aman untuk menjemur pakaian'), vib([15]);
+  }
+  lastWeatherState = state;
+}
+
+/* ═══════════════════════════════════════════
+   SENSOR LISTENER
+═══════════════════════════════════════════ */
+db.ref("nilaiAir").on("value", snap => {
+  const v = parseInt(snap.val());
+  if (isNaN(v)) return;
+
+  document.getElementById('nilaiAir').textContent = v.toLocaleString('id-ID');
+  document.getElementById('rangeFill').style.width = (v / 4095 * 100) + '%';
+  document.getElementById('wTs').textContent =
+    'Diperbarui · ' + new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  sparkData.push(v);
+  if (sparkData.length > SPARK_MAX) sparkData.shift();
+  drawSpark();
+  applyWeather(v);
+});
+
+/* ═══════════════════════════════════════════
+   LED — GLOW TAP BUTTON
+═══════════════════════════════════════════ */
+let ledState = 0;
+
+function toggleLED(e) {
+  const newVal = ledState === 1 ? 0 : 1;
+  db.ref("led").set(newVal);
+  vib([8]);
+
+  // ripple
+  const btn  = document.getElementById('ledBtn');
+  const rip  = document.createElement('div');
+  const rect = btn.getBoundingClientRect();
+  const sz   = rect.width;
+  rip.className = 'led-ripple';
+  rip.style.cssText = `width:${sz}px;height:${sz}px;top:0;left:0`;
+  btn.appendChild(rip);
+  setTimeout(() => rip.remove(), 700);
+}
+
+db.ref("led").on("value", snap => {
+  ledState = snap.val();
+  const btn   = document.getElementById('ledBtn');
+  const badge = document.getElementById('statusLED');
+  badge.innerHTML = '';
+  btn.classList.toggle('is-on', ledState == 1);
+  badge.textContent  = ledState == 1 ? 'Menyala' : 'Mati';
+  badge.style.color  = ledState == 1 ? 'rgba(255,214,10,0.9)' : 'rgba(245,245,247,0.42)';
+});
+
+/* ═══════════════════════════════════════════
+   MODE — SEGMENTED
+═══════════════════════════════════════════ */
+function setMode(v) { db.ref("modeJemuran").set(v); vib([8]); }
+
+db.ref("modeJemuran").on("value", snap => {
+  const v = snap.val(); if (v === null) return;
+  const badge  = document.getElementById('statusMode');
+  const btnA   = document.getElementById('modeAuto');
+  const btnM   = document.getElementById('modeManual');
+  badge.innerHTML = '';
+  badge.textContent = v == 0 ? 'Mode Otomatis' : 'Mode Manual';
+  badge.style.color = v == 0 ? 'rgba(10,132,255,0.9)' : 'rgba(245,245,247,0.42)';
+  btnA.className = 'seg-opt' + (v == 0 ? ' sel-blue' : '');
+  btnM.className = 'seg-opt' + (v == 1 ? ' sel' : '');
+});
+
+/* ═══════════════════════════════════════════
+   JEMURAN — SEGMENTED
+═══════════════════════════════════════════ */
+function setJemur(v) { db.ref("manualJemur").set(v); vib([8]); }
+
+db.ref("manualJemur").on("value", snap => {
+  const v = snap.val(); if (v === null) return;
+  const badge  = document.getElementById('statusJemuran');
+  const btnD   = document.getElementById('jemurDalam');
+  const btnL   = document.getElementById('jemurLuar');
+  badge.innerHTML = '';
+  badge.textContent = v == 1 ? 'Di Luar' : 'Di Dalam';
+  badge.style.color = v == 1 ? 'rgba(50,215,75,0.9)' : 'rgba(245,245,247,0.42)';
+  btnD.className = 'seg-opt' + (v == 0 ? ' sel' : '');
+  btnL.className = 'seg-opt' + (v == 1 ? ' sel-green' : '');
+});
+
+/* ═══════════════════════════════════════════
+   DOOR — PRESS & HOLD
+═══════════════════════════════════════════ */
+let doorState = 1;
+let holdTimer = null, holdInterval = null, holdProg = 0;
+const HOLD_DURATION = 950;
+
+db.ref("door").on("value", snap => {
+  doorState = snap.val();
+  const badge = document.getElementById('statusPintu');
+  const btn   = document.getElementById('holdBtn');
+  const icon  = document.getElementById('holdIcon');
+  const label = document.getElementById('holdText');
+  badge.innerHTML = '';
+  badge.textContent = doorState == 0 ? 'Terbuka' : 'Tertutup';
+  badge.style.color = doorState == 0 ? 'rgba(255,159,10,0.9)' : 'rgba(245,245,247,0.42)';
+  btn.classList.toggle('is-open', doorState == 0);
+  icon.textContent  = doorState == 0 ? '🔓' : '🔒';
+  label.textContent = doorState == 0 ? 'Tutup' : 'Buka';
+});
+
+function holdStart(e) {
+  e.preventDefault();
+  holdProg = 0;
+  const prog = document.getElementById('holdProgress');
+  const btn  = document.getElementById('holdBtn');
+  prog.style.transition = 'none';
+  prog.style.transform  = 'scaleX(0)';
+  prog.style.opacity    = '0.8';
+  prog.style.background = doorState == 1 ? 'var(--orange)' : 'var(--red)';
+  btn.classList.add('pressing');
+  vib([5]);
+
+  holdInterval = setInterval(() => {
+    holdProg += 20;
+    const s = Math.min(holdProg / HOLD_DURATION, 1);
+    prog.style.transform = `scaleX(${s})`;
+  }, 20);
+
+  holdTimer = setTimeout(() => {
+    clearInterval(holdInterval);
+    db.ref("door").set(doorState == 0 ? 1 : 0);
+    vib([15, 10, 15]);
+    prog.style.transition = 'transform 0.35s ease, opacity 0.35s';
+    prog.style.transform  = 'scaleX(0)';
+    prog.style.opacity    = '0';
+    btn.classList.remove('pressing');
+  }, HOLD_DURATION);
+}
+
+function holdEnd() {
+  clearTimeout(holdTimer);
+  clearInterval(holdInterval);
+  const prog = document.getElementById('holdProgress');
+  const btn  = document.getElementById('holdBtn');
+  prog.style.transition = 'transform 0.3s ease, opacity 0.3s';
+  prog.style.transform  = 'scaleX(0)';
+  prog.style.opacity    = '0';
+  btn.classList.remove('pressing');
+}
+
+const hBtn = document.getElementById('holdBtn');
+hBtn.addEventListener('mousedown',  holdStart);
+hBtn.addEventListener('touchstart', holdStart, { passive: false });
+['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev =>
+  hBtn.addEventListener(ev, holdEnd)
+);
+
+/* ═══════════════════════════════════════════
+   VOICE CONTROL
+═══════════════════════════════════════════ */
+function startVoice(e) {
+  const SR   = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn  = document.getElementById('voiceBtn');
+  const lbl  = document.getElementById('voiceLabel');
+  const hint = document.getElementById('voiceHint');
+  const conf = document.getElementById('voiceConfirm');
+
+  // ripple effect
+  if (e) {
+    const rect = btn.getBoundingClientRect();
+    const rip  = document.createElement('div');
+    const sz   = Math.max(rect.width, rect.height);
+    rip.className = 'btn-ripple';
+    rip.style.cssText = `width:${sz}px;height:${sz}px;left:${(rect.width-sz)/2}px;top:${(rect.height-sz)/2}px`;
+    btn.appendChild(rip);
+    setTimeout(() => rip.remove(), 750);
+  }
+
+  if (!SR) {
+    hint.textContent = 'Browser tidak mendukung fitur ini.';
+    hint.className   = 'voice-hint error';
+    return;
+  }
+
+  const rec = new SR();
+  rec.lang  = 'id-ID';
+  rec.start();
+
+  btn.classList.add('listening');
+  lbl.textContent  = 'Mendengarkan...';
+  hint.textContent = 'Silakan ucapkan perintah Anda';
+  hint.className   = 'voice-hint active';
+  vib([10]);
+
+  rec.onresult = ev => {
+    const cmd = ev.results[0][0].transcript.toLowerCase();
+    hint.textContent = '\u201c' + cmd + '\u201d';
+
+    let acted = false;
+    if (cmd.includes('buka pintu'))                                    { db.ref('door').set(0);          acted = true; }
+    if (cmd.includes('tutup pintu'))                                   { db.ref('door').set(180);        acted = true; }
+    if (cmd.includes('nyalakan led') || cmd.includes('lampu nyala'))   { db.ref('led').set(1);           acted = true; }
+    if (cmd.includes('matikan led')  || cmd.includes('lampu mati'))    { db.ref('led').set(0);           acted = true; }
+    if (cmd.includes('mode auto')    || cmd.includes('otomatis'))      { db.ref('modeJemuran').set(0);   acted = true; }
+    if (cmd.includes('mode manual')  || cmd.includes('manual'))        { db.ref('modeJemuran').set(1);   acted = true; }
+    if (cmd.includes('jemuran keluar')|| cmd.includes('keluarkan'))    { db.ref('manualJemur').set(1);   acted = true; }
+    if (cmd.includes('jemuran masuk') || cmd.includes('masukkan'))     { db.ref('manualJemur').set(0);   acted = true; }
+
+    if (acted) {
+      vib([10, 20, 10]);
+      btn.classList.remove('listening');
+      lbl.textContent = '';
+      conf.classList.add('show');
+      hint.textContent = 'Perintah berhasil dijalankan ✓';
+      hint.className   = 'voice-hint success';
+      setTimeout(() => {
+        conf.classList.remove('show');
+        lbl.textContent  = 'Kontrol Suara';
+        hint.textContent = 'Ketuk lalu ucapkan perintah';
+        hint.className   = 'voice-hint';
+      }, 2400);
+    }
+  };
+
+  rec.onend = () => {
+    if (btn.classList.contains('listening')) {
+      btn.classList.remove('listening');
+      lbl.textContent = 'Kontrol Suara';
+    }
+  };
+
+  rec.onerror = () => {
+    btn.classList.remove('listening');
+    lbl.textContent  = 'Kontrol Suara';
+    hint.textContent = 'Gagal mengenali suara, coba lagi.';
+    hint.className   = 'voice-hint error';
+    setTimeout(() => {
+      hint.textContent = 'Ketuk lalu ucapkan perintah';
+      hint.className   = 'voice-hint';
+    }, 3200);
+  };
+}
+</script>
+</body>
+</html>
